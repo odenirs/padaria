@@ -168,25 +168,31 @@ def icone(nome):
     return "🥐"
 
 
-def cards_produtos(df):
+def cards_produtos(df, com_estoque=True):
     html = '<div class="grid">'
     for _, p in df.iterrows():
-        baixo = p["estoque_atual"] <= p["estoque_minimo"]
-        teto = max(p["estoque_minimo"] * 3, p["estoque_atual"], 1)
-        pct = max(0, min(100, int(p["estoque_atual"] / teto * 100)))
-        cor = VERMELHO if baixo else VERDE
-        alerta = '<span class="pill" style="background:#B5473A">estoque baixo</span>' if baixo else ""
         html += (
             f'<div class="card-prod"><div class="ico">{icone(p["nome"])}</div>'
             f'<div class="nome">{escape(p["nome"])}</div>'
             f'<div class="preco">R$ {p["preco"]:.2f}</div>'
-            f'<div class="barra"><div style="width:{pct}%;background:{cor}"></div></div>'
-            f'<div class="info">{p["estoque_atual"]} em estoque (mín. {p["estoque_minimo"]}) {alerta}</div></div>'
         )
+        if com_estoque:
+            baixo = p["estoque_atual"] <= p["estoque_minimo"]
+            teto = max(p["estoque_minimo"] * 3, p["estoque_atual"], 1)
+            pct = max(0, min(100, int(p["estoque_atual"] / teto * 100)))
+            cor = VERMELHO if baixo else VERDE
+            alerta = '<span class="pill" style="background:#B5473A">estoque baixo</span>' if baixo else ""
+            html += (
+                f'<div class="barra"><div style="width:{pct}%;background:{cor}"></div></div>'
+                f'<div class="info">{p["estoque_atual"]} em estoque (mín. {p["estoque_minimo"]}) {alerta}</div>'
+            )
+        else:
+            html += f'<div class="info">estoque mínimo: {p["estoque_minimo"]}</div>'
+        html += "</div>"
     return html + "</div>"
 
 
-st.set_page_config(page_title="Padaria - Gestão", page_icon="🥖", layout="wide")
+st.set_page_config(page_title="Padaria café em família", page_icon="🥖", layout="wide")
 st.markdown(
     """
     <style>
@@ -359,33 +365,33 @@ with tab_prod:
         f1, f2, f3, f4 = st.columns(4)
         nome = f1.text_input("Nome")
         preco = f2.number_input("Preço (R$)", min_value=0.0, step=0.5)
-        est_ini = f3.number_input("Estoque inicial", min_value=0, step=1)
+        est_ini = f3.number_input("Estoque inicial (vai p/ aba Estoque)", min_value=0, step=1)
         est_min = f4.number_input("Estoque mínimo", min_value=0, step=1, value=10)
         if st.form_submit_button("Salvar produto") and nome.strip():
             try:
-                executar(
+                c = conn()
+                novo_id = c.execute(
                     "INSERT INTO produtos (nome, preco, estoque_atual, estoque_minimo) "
                     "VALUES (?, ?, ?, ?)", (nome.strip(), preco, est_ini, est_min),
-                )
+                ).lastrowid
+                if est_ini > 0:
+                    c.execute(
+                        "INSERT INTO movimentacao_estoque (produto_id, tipo, quantidade, origem) "
+                        "VALUES (?, 'entrada', ?, 'estoque inicial')", (novo_id, est_ini),
+                    )
+                c.commit()
+                c.close()
                 st.rerun()
             except sqlite3.IntegrityError:
                 st.error("Já existe um produto com esse nome.")
 
-    st.subheader("Produtos cadastrados")
-    lista = consulta("SELECT id, nome, preco, estoque_atual, estoque_minimo FROM produtos")
-    if not lista.empty:
-        st.markdown(cards_produtos(lista), unsafe_allow_html=True)
-    teto = int(max(lista["estoque_atual"].max(), lista["estoque_minimo"].max() * 3, 1)) if not lista.empty else 1
-    st.dataframe(
-        lista, hide_index=True, width="stretch",
-        column_config={
-            "id": "Nº", "nome": "Produto",
-            "preco": st.column_config.NumberColumn("Preço", format="R$ %.2f"),
-            "estoque_atual": st.column_config.ProgressColumn(
-                "Estoque", format="%d", min_value=0, max_value=teto),
-            "estoque_minimo": "Mínimo",
-        },
-    )
+    st.subheader("Catálogo de produtos")
+    st.caption("Aqui ficam nome, preço e estoque mínimo. As quantidades em estoque ficam na aba Estoque.")
+    catalogo = consulta("SELECT nome, preco, estoque_minimo FROM produtos")
+    if catalogo.empty:
+        st.info("Nenhum produto cadastrado ainda.")
+    else:
+        st.markdown(cards_produtos(catalogo, com_estoque=False), unsafe_allow_html=True)
 
 produtos = consulta("SELECT id, nome, preco, estoque_atual FROM produtos")
 
@@ -467,6 +473,7 @@ with tab_est:
         st.info("Nenhum produto cadastrado ainda.")
     else:
         st.markdown(cards_produtos(atual), unsafe_allow_html=True)
+
     st.subheader("Registrar entrada de estoque")
     if produtos.empty:
         st.warning("Cadastre produtos primeiro.")
