@@ -461,6 +461,12 @@ with tab_ped:
 
 # ----- Estoque -----
 with tab_est:
+    st.subheader("Estoque atual")
+    atual = consulta("SELECT nome, preco, estoque_atual, estoque_minimo FROM produtos")
+    if atual.empty:
+        st.info("Nenhum produto cadastrado ainda.")
+    else:
+        st.markdown(cards_produtos(atual), unsafe_allow_html=True)
     st.subheader("Registrar entrada de estoque")
     if produtos.empty:
         st.warning("Cadastre produtos primeiro.")
