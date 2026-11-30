@@ -4,6 +4,7 @@ Rodar:  py -m streamlit run app.py
 """
 import sqlite3
 
+from datetime import date
 from html import escape
 
 import altair as alt
@@ -192,6 +193,41 @@ def cards_produtos(df, com_estoque=True):
     return html + "</div>"
 
 
+CORES_STATUS = {"recebido": "#E8C23A", "em_producao": "#E8913A", "pronto": "#4A90C2",
+                "entregue": "#5B8C5A", "cancelado": "#B5473A"}
+DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+         "setembro", "outubro", "novembro", "dezembro"]
+
+
+def kpi(emoji, titulo, valor, cor):
+    return (f'<div class="kpi" style="--cor:{cor}"><div class="kpi-ico">{emoji}</div>'
+            f'<div><div class="kpi-tit">{titulo}</div><div class="kpi-val">{valor}</div></div></div>')
+
+
+def lista_pedidos(df):
+    html = '<div class="feed">'
+    for _, p in df.iterrows():
+        html += (f'<div class="feed-item"><b>#{p["id"]}</b> {escape(str(p["cliente"]))}'
+                 f'<span class="pill" style="background:{CORES_STATUS[p["status"]]}">'
+                 f'{p["status"].replace("_", " ")}</span>'
+                 f'<span class="feed-val">R$ {p["total"]:.2f}</span></div>')
+    return html + "</div>"
+
+
+def kanban(df):
+    html = '<div class="kanban">'
+    for s in ["recebido", "em_producao", "pronto", "entregue"]:
+        sub = df[df["status"] == s]
+        html += (f'<div class="col"><div class="col-tit" style="border-color:{CORES_STATUS[s]}">'
+                 f'{BADGE[s]} <span>{len(sub)}</span></div>')
+        for _, p in sub.head(8).iterrows():
+            html += (f'<div class="ped"><b>#{p["id"]}</b> {escape(str(p["cliente"]))}'
+                     f'<div class="ped-info">R$ {p["total"]:.2f} · {str(p["data_pedido"])[11:16]}</div></div>')
+        html += "</div>"
+    return html + "</div>"
+
+
 st.set_page_config(page_title="Padaria café em família", page_icon="🥖", layout="wide")
 st.markdown(
     """
@@ -241,16 +277,58 @@ st.markdown(
     .card-prod .info {font-size: .8rem; opacity: .85; margin-top: 6px;}
     .pill {display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: .7rem; font-weight: 600; color: #fff;}
 
+    .stApp {background-image: radial-gradient(900px 420px at 100% 0%, rgba(240,160,75,.16), transparent 60%),
+                             radial-gradient(700px 420px at 0% 100%, rgba(181,84,28,.12), transparent 60%);}
+    h3 {border-left: 5px solid #C8702A; padding-left: 12px !important;}
+    .banner .data {text-transform: capitalize; opacity: .92; font-size: .85rem; font-weight: 600; letter-spacing: .04em;}
+    .chips {display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px;}
+    .chips span {background: rgba(255,255,255,.22); padding: 5px 14px; border-radius: 999px; font-size: .8rem;}
+    .kpis {display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 10px;}
+    .kpi {display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 22px;
+          background: linear-gradient(135deg, color-mix(in srgb, var(--cor) 24%, transparent), rgba(128,128,128,.05));
+          border: 1px solid color-mix(in srgb, var(--cor) 45%, transparent);
+          animation: subir .5s ease both; transition: transform .2s, box-shadow .2s;}
+    .kpi:hover {transform: translateY(-4px); box-shadow: 0 10px 24px color-mix(in srgb, var(--cor) 35%, transparent);}
+    .kpi-ico {font-size: 1.9rem; width: 58px; height: 58px; display: grid; place-items: center;
+              border-radius: 18px; background: var(--cor);}
+    .kpi-tit {font-size: .75rem; opacity: .8; text-transform: uppercase; letter-spacing: .06em;}
+    .kpi-val {font-size: 1.7rem; font-weight: 700; line-height: 1.15;}
+    .card-prod .ico {width: 58px; height: 58px; display: grid; place-items: center; font-size: 2rem;
+                     border-radius: 18px; background: rgba(200,112,42,.22);}
+    .kanban {display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 8px 0 18px;}
+    .col {background: rgba(128,128,128,.08); border-radius: 20px; padding: 12px; min-height: 110px;}
+    .col-tit {font-weight: 700; border-bottom: 3px solid; padding-bottom: 8px; margin-bottom: 10px;
+              display: flex; justify-content: space-between; align-items: center;}
+    .col-tit span {background: rgba(128,128,128,.28); border-radius: 999px; padding: 0 10px; font-size: .85rem;}
+    .ped {background: rgba(200,112,42,.14); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px;
+          animation: subir .4s ease both; transition: transform .2s;}
+    .ped:hover {transform: translateY(-2px);}
+    .ped-info {font-size: .8rem; opacity: .8; margin-top: 2px;}
+    .feed-item {display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px;
+                background: rgba(200,112,42,.10); margin-bottom: 8px;}
+    .feed-item .pill {margin-left: auto;}
+    .feed-val {font-weight: 700; color: #C8702A; min-width: 84px; text-align: right;}
+
     @media (max-width: 640px) {
       .banner h1 {font-size: 1.5rem;} .banner::after {font-size: 3.6rem;} .banner {padding: 18px 20px;}
     }
     </style>
-    <div class="banner"><h1>🥖 Padaria café em família</h1>
-    <p>Pedidos, estoque e vendas em um só lugar</p></div>
     """,
     unsafe_allow_html=True,
 )
 init_db()
+
+hoje = date.today()
+n_aberto = consulta("SELECT COUNT(*) AS n FROM pedidos WHERE status NOT IN ('entregue','cancelado')").iloc[0]["n"]
+n_prod = consulta("SELECT COUNT(*) AS n FROM produtos").iloc[0]["n"]
+n_baixo = consulta("SELECT COUNT(*) AS n FROM produtos WHERE estoque_atual <= estoque_minimo").iloc[0]["n"]
+st.markdown(
+    f'<div class="banner"><div class="data">{DIAS[hoje.weekday()]}, {hoje.day} de {MESES[hoje.month - 1]}</div>'
+    '<h1>🥖 Padaria café em família</h1><p>Pedidos, estoque e vendas em um só lugar</p>'
+    f'<div class="chips"><span>⏳ {n_aberto} pedidos em aberto</span><span>🍞 {n_prod} produtos</span>'
+    f'<span>⚠️ {n_baixo} com estoque baixo</span></div></div>',
+    unsafe_allow_html=True,
+)
 
 tab_dash, tab_prod, tab_novo, tab_ped, tab_est = st.tabs(
     ["📊 Painel", "🍞 Produtos", "🧾 Novo pedido", "📦 Pedidos", "🏬 Estoque"]
@@ -276,11 +354,15 @@ with tab_dash:
         """
     ).iloc[0]["total"]
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("📥 Recebidos hoje", int(r["recebidos_hoje"]))
-    m2.metric("📤 Entregues hoje", int(r["entregues_hoje"]))
-    m3.metric("⏳ Em aberto", int(r["em_aberto"]))
-    m4.metric("💰 Faturamento", f"R$ {fat:,.2f}")
+    st.markdown(
+        '<div class="kpis">'
+        + kpi("📥", "Recebidos hoje", int(r["recebidos_hoje"]), "#E8913A")
+        + kpi("📤", "Entregues hoje", int(r["entregues_hoje"]), "#5B8C5A")
+        + kpi("⏳", "Em aberto", int(r["em_aberto"]), "#4A90C2")
+        + kpi("💰", "Faturamento", f"R$ {fat:,.2f}", "#B5541C")
+        + "</div>",
+        unsafe_allow_html=True,
+    )
 
     g1, g2 = st.columns(2)
     with g1:
@@ -357,6 +439,39 @@ with tab_dash:
             baixo = est[est["situação"] == "baixo"]["nome"].tolist()
             if baixo:
                 st.warning("⚠️ Estoque baixo: " + ", ".join(baixo))
+
+    g5, g6 = st.columns(2)
+    with g5:
+        st.subheader("🍩 Pedidos por status")
+        por_status = consulta("SELECT status, COUNT(*) AS qtd FROM pedidos GROUP BY status")
+        if por_status.empty:
+            st.info("Ainda não há pedidos.")
+        else:
+            por_status["status"] = por_status["status"].map(BADGE)
+            st.altair_chart(
+                alt.Chart(por_status).mark_arc(innerRadius=60, cornerRadius=6).encode(
+                    theta="qtd:Q",
+                    color=alt.Color("status:N", legend=alt.Legend(orient="bottom", title=None),
+                                    scale=alt.Scale(domain=list(BADGE.values()),
+                                                    range=list(CORES_STATUS.values()))),
+                    tooltip=["status", "qtd"],
+                ).properties(height=260),
+                width="stretch",
+            )
+    with g6:
+        st.subheader("🕒 Últimos pedidos")
+        ult = consulta(
+            """
+            SELECT p.id, c.nome AS cliente, p.status, COALESCE(SUM(i.quantidade * i.preco_unit), 0) AS total
+            FROM pedidos p LEFT JOIN clientes c ON c.id = p.cliente_id
+            LEFT JOIN itens_pedido i ON i.pedido_id = p.id
+            GROUP BY p.id ORDER BY p.id DESC LIMIT 5
+            """
+        )
+        if ult.empty:
+            st.info("Ainda não há pedidos.")
+        else:
+            st.markdown(lista_pedidos(ult), unsafe_allow_html=True)
 
 # ----- Produtos -----
 with tab_prod:
@@ -444,6 +559,9 @@ with tab_ped:
         GROUP BY p.id ORDER BY p.id DESC
         """
     )
+    if not pedidos.empty:
+        st.markdown(kanban(pedidos), unsafe_allow_html=True)
+        st.subheader("Todos os pedidos")
     mostrar = pedidos.copy()
     mostrar["status"] = mostrar["status"].map(BADGE)
     st.dataframe(
