@@ -144,5 +144,4 @@ Como o código está concentrado em um único arquivo, combinem quem edita cada 
 
 ## 👥 Autores
 
-- Odenir — [@odenirs](https://github.com/odenirs)
-- _adicione aqui o nome e o GitHub do colega_
+- Odenir — [@odenirs](https://github.com/odenirs), odenirsoarestech@gmail.com
