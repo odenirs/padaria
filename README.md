@@ -144,5 +144,4 @@ Como o código está concentrado em um único arquivo, combinem quem edita cada 
 
 ## 👥 Autor
 
-- Odenir de vasconcelos — [@odenirs](https://github.com/odenirs), odenirsoarestech@gmail.com
-git
+- Odenir de vasconcelos — [GitHub](https://github.com/odenirs) · [LinkedIn](https://www.linkedin.com/in/SEU-USUARIO) · [E-mail](mailto:odenirsoarestech@gmail.com)
